@@ -1,8 +1,8 @@
 # RootTrackMonodromy
 
 Computes the geometric monodromy group of a cover `X -> P^1` given by a polynomial
-`f(x, t)`. The roots are followed by certified numerical continuation. Everything is in
-[`monodromy.py`](monodromy.py), about 200 lines.
+`f(x, t)` whose coefficients are rational or algebraic numbers. The roots are followed by certified
+numerical continuation. Everything is in [`monodromy.py`](monodromy.py), about 500 lines.
 
 ## Idea
 
@@ -102,6 +102,49 @@ print(monodromy_group(perms).order())                      # 120 = |S_5|
 `load_json(path)` reads a polynomial stored as `{"coefficients": {"i,j": "p/q"}}`, where `i` is
 the exponent of `x` and `j` the exponent of `t`.
 
+## Algebraic coefficients
+
+`algebraic(poly, approx)` is the root of a polynomial with rational coefficients that is nearest to the
+complex number `approx`. The polynomial is a list (constant term first) or a string, and need not be
+irreducible. Ball arithmetic certifies that the chosen root is strictly the nearest, otherwise a
+`ValueError` is raised. The result is an exact `Algebraic`. These can be combined with `+`, `-`, `*`,
+integer powers and division by rationals, and used as coefficients in `poly_from_terms`.
+
+```python
+from monodromy import algebraic
+
+a = algebraic([-2, 0, 1], 1.4)                              # sqrt(2), the root of y^2 - 2 near 1.4
+w = algebraic('y^2 + y + 1', -0.5 + 0.9j)                   # exp(2 pi i / 3)
+f = poly_from_terms({(5, 1): 1, (1, 0): -a, (0, 0): 1 + w}) # t x^5 - sqrt(2) x + 1 + w
+S = branch_points(f)
+perms = monodromy(f, 0.04 + 0.03j, S)
+```
+
+How this stays certified:
+
+- Each coefficient is a polynomial in generators `alpha_i`, each the chosen root of an irreducible
+  `m_i` in `Q[y]`. At any precision, Arb isolates the roots of `m_i` and keeps the ball that overlaps the
+  original isolating ball. So every coefficient becomes a ball that contains its exact value. Arb's root
+  isolation and the Rouché bound are valid for every polynomial inside the coefficient balls, so the
+  certified step works without change.
+- `Algebraic.is_zero()` is exact. The value is a root of `R(z) = res(m_1, ... res(m_k, z - expr))`, a
+  polynomial over `Q`. It is zero if and only if its ball is closer to `0` than Cauchy's lower bound for the
+  nonzero roots of `R`. `poly_from_terms` uses this to drop leading coefficients that are exactly zero, so
+  the degree `n` is right.
+- `branch_points(f)` computes `g = disc_x(f) lc_x(f)` with coefficients in `Q(alpha_1, ...)` and its norm
+  `N = res(m_1, ... res(m_k, g))` in `Q[t]`. Every root of `g` is a root of `N`. A root of `N` is dropped
+  only if ball arithmetic proves that `g` is nonzero there. This removes the branch points of the conjugate
+  covers, and the result still contains every finite branch point of `f`.
+
+In JSON, name the generators and write the coefficients as polynomials in them:
+
+```json
+{"generators": {"w": {"polynomial": "w^2 + w + 1", "approx": [-0.5, 0.9]}},
+ "coefficients": {"3,0": "1", "1,0": "-3", "0,1": "-w"}}
+```
+
+`approx` is a number or `[re, im]`. The polynomial may also be a list of coefficients, constant term first.
+
 ## Tests
 
 ```
@@ -113,6 +156,9 @@ python -m pytest -v
 | --- | --- | --- | --- | --- |
 | `test_chebyshev_dihedral` | `T_5(x) - t`, degree 5 | `±1`, from `branch_points` | `D_5`, order 10 | < 1 s |
 | `test_escaping_root_symmetric` | `t x^5 - x + 1`, degree 5. A root escapes to infinity at `t = 0` | `0`, `256/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
+| `test_algebraic_numbers` | — | — | root selection and exact zero tests in `Q(sqrt 2, 2^(1/3))` | < 1 s |
+| `test_algebraic_escaping_root` | `t x^5 - sqrt(2) x + 1`, plus an `x^6` term with coefficient `sqrt(2)^2 - 2 = 0` | `0`, `1024 sqrt(2)/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
+| `test_algebraic_complex_coefficient` | `x^3 - 3x - w t`, `w = exp(2 pi i/3)`, read from JSON | `±2 w^2`, from `branch_points` | `S_3`, order 6 | < 1 s |
 | `test_m23` | `F(T, V)`, bidegree (4, 23) [1] | `0`, `±sqrt(-23)` | `M_23`, order 10200960, local monodromy `(2^8 1^7, 23, 23)`, trivial at infinity | ~2 s |
 | `test_sz8` | `f(X, t)`, bidegree (65, 7) [2] | `zeta_3`, `zeta_3^2` | `Sz(8):3`, order 87360, derived subgroup `Sz(8)` of order 29120, local monodromy `3^20 1^5` twice, `13^5` at infinity | ~1 min |
 

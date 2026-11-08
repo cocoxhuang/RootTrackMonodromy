@@ -1,8 +1,12 @@
 import cmath
+import json
 import math
 from pathlib import Path
 
-from monodromy import branch_points, cycle_type, load_json, monodromy, monodromy_group, poly_from_terms
+import pytest
+
+from monodromy import (algebraic, branch_points, cycle_type, load_json, monodromy, monodromy_group,
+                       poly_from_terms)
 
 DATA = Path(__file__).parent / 'data'
 
@@ -27,6 +31,47 @@ def test_escaping_root_symmetric():
     perms = monodromy(f, 0.04 + 0.03j, S)
     assert sorted(cycle_type(s) for s in perms) == [[2, 1, 1, 1], [4, 1]]
     assert monodromy_group(perms).order() == 120
+
+
+def test_algebraic_numbers():
+    a = algebraic([-2, 0, 1], 1.4)                # sqrt(2): the root of y^2 - 2 nearest 1.4
+    b = algebraic('y^2 - 2', -1)                  # -sqrt(2)
+    c = algebraic('(y^3 - 2) * (y^2 + 1)', 1)     # 2^(1/3); the polynomial need not be irreducible
+    assert abs(complex(a) - math.sqrt(2)) < 1e-15 and abs(complex(b) + math.sqrt(2)) < 1e-15
+    assert abs(complex(1 + 3 * a / 2) - (1 + 1.5 * math.sqrt(2))) < 1e-15
+    assert (a * a - 2).is_zero() and (a + b).is_zero() and (a * b + 2).is_zero() and (c**3 - 2).is_zero()
+    assert not (a - b).is_zero() and not (c - 1).is_zero()
+    assert (c - algebraic('y^6 - 4', 1.2)).is_zero()       # 4^(1/6) = 2^(1/3)
+    with pytest.raises(ValueError):
+        algebraic('y^2 - 2', 0)                   # both roots equally close
+
+
+def test_algebraic_escaping_root():
+    # t x^5 - sqrt(2) x + 1. Substituting x = y / sqrt(2) gives the cover t x^5 - x + 1 with t rescaled,
+    # so the branch points are 0 and 1024 sqrt(2) / 3125 and the group is S_5. The conjugate branch point
+    # -1024 sqrt(2) / 3125 (of t x^5 + sqrt(2) x + 1) must not be reported. The x^6 coefficient is exactly 0.
+    a = algebraic([-2, 0, 1], 1.4)
+    f = poly_from_terms({(6, 0): a * a - 2, (5, 1): 1, (1, 0): -a, (0, 0): 1})
+    S = branch_points(f)
+    assert sorted((round(p.real, 12), round(p.imag, 12)) for p in S) == [(0, 0), (round(1024 * math.sqrt(2) / 3125, 12), 0)]
+    perms = monodromy(f, 0.04 + 0.03j, S)
+    assert sorted(cycle_type(s) for s in perms) == [[2, 1, 1, 1], [4, 1]]
+    assert monodromy_group(perms).order() == 120
+
+
+def test_algebraic_complex_coefficient(tmp_path):
+    # x^3 - 3x - w t with w a primitive cube root of unity: branched where w t = +-2, i.e. t = +-2 conj(w).
+    # The coefficients are read from JSON with a named generator.
+    path = tmp_path / 'f.json'
+    path.write_text(json.dumps({'generators': {'w': {'polynomial': 'w^2 + w + 1', 'approx': [-0.5, 0.9]}},
+                                'coefficients': {'3,0': '1', '1,0': '-3', '0,1': '-w'}}))
+    f = load_json(path)
+    S = branch_points(f)
+    p = 2 * cmath.exp(-2j * math.pi / 3)
+    assert len(S) == 2 and all(min(abs(s - q) for s in S) < 1e-12 for q in (p, -p))
+    perms = monodromy(f, 0.3 + 0.1j, S)
+    assert [cycle_type(s) for s in perms] == [[2, 1]] * 2
+    assert monodromy_group(perms).order() == 6
 
 
 def test_m23():
