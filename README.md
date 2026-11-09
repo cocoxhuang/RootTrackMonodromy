@@ -1,8 +1,8 @@
 # RootTrackMonodromy
 
 Computes the geometric monodromy group of a cover `X -> P^1` given by a polynomial
-`f(x, t)` whose coefficients are rational or algebraic numbers. The roots are followed by certified
-numerical continuation. Everything is in [`monodromy.py`](monodromy.py), about 500 lines.
+`f(x, t)` whose coefficients are rational or algebraic numbers. The roots are followed by certified  
+numerical continuation.
 
 ## Idea
 
@@ -12,10 +12,13 @@ every finite branch point. For each puncture `p`:
 
 1. Start from the `n` roots of `f(x, b)`.
 2. Move `t` along a lasso: straight from `b` to a small circle around `p`, once around the
+
    circle counterclockwise, then straight back to `b`.
 3. When `t` moves a little, every root moves a little. Error bounds show which new root each
+
    old root became.
 4. Back at `b` the roots are the same set in a different order. That permutation is the local
+
    monodromy at `p`.
 
 Every lasso starts at `b`, so this computes the homomorphism
@@ -30,72 +33,22 @@ punctures `0` and `256/3125`.
 
 - **Left:** `z` runs around each lasso in the `t`-plane. The blue disc is the current certified step.
 - **Middle:** the five roots of `f(x, z)`, the fibre above `z`, each inside its coloured Rouché disc.
-  For every `t` in the blue disc, each coloured disc holds exactly one root. That tells us which new
-  root each old root became. Hollow circles mark the fibre above `b`.
+For every `t` in the blue disc, each coloured disc holds exactly one root. That tells us which new
+root each old root became. Hollow circles mark the fibre above `b`.
 - **Right:** a zoom near `x = 5/4`, where two roots meet when `t = 256/3125`.
 
-The loop around `0` gives the 4-cycle `(1 4 3 2)`. The loop around `256/3125` gives the
-transposition `(2 5)`. Together they generate `S_5`. To regenerate the GIF, install matplotlib and
+The loop around `0` gives the 4-cycle `(1 4 3 2)`. The loop around `256/3125` gives the  
+transposition `(2 5)`. Together they generate `S_5`. To regenerate the GIF, install matplotlib and  
 run `python docs/make_animation.py`.
-
-## The certified step
-
-At `t0`, Arb (via python-flint) isolates the roots `rho_l` of `f0 = f(., t0)` in balls
-`B(c_l, r_l)`, one root per ball. Expand `f(x, t0 + s) = sum_j D_j(x) s^j`. In this section `j` is the
-power of the step `s`, so `D_j(x)` is the coefficient of `s^j` (and `D_0 = f0`). Partial fractions give
-
-```
-D_j / f0 = q_j + sum_l w_jl / (x - rho_l),    w_jl = D_j(rho_l) / f0'(rho_l),   q_j = lc_x(D_j) / lc_x(f0).
-```
-
-On the circle `|x - c_i| = R_i` we have `|x - rho_l| >= delta_il`, where
-`delta_ii = R_i - r_i` and `delta_il = |c_i - c_l| - R_i - r_l` for `l != i`. So for `|s| <= h`
-
-```
-|f(x, t0 + s) - f0(x)| / |f0(x)|  <=  sum_{j>=1} h^j (|q_j| + sum_l |w_jl| / delta_il)  =:  Phi_i(h).
-```
-
-Suppose `Phi_i(h) < 1`. By Rouché's theorem, `f(., t)` then has exactly one root in
-`|x - c_i| < R_i` for every `|t - t0| <= h`. That root is the analytic continuation of
-`rho_i`. The tracker works as follows:
-
-- Take `R_i` to be half the distance from `c_i` to the nearest other centre.
-- Find `h` by halving until `Phi_i(h) < 1` holds for every `i`.
-- Step to some `t1` with `|t1 - t0| < h`.
-- Isolate the roots at `t1` and give each the label of the disc it lies in (matching).
-
-Every inequality is decided in ball arithmetic, so no step relies on floating-point luck.
-Arb's working precision doubles automatically whenever root isolation fails.
-
-Two points about this bound:
-
-- Only `D_j` evaluated at the roots is needed, so one step costs `O(n^2)`.
-- It is tighter than bounding `|f0|` below and `|D_j|` above separately. The
-  [sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q) tracker uses that approach.
-
-**What is proven.** Suppose `S` contains every finite branch point and the run finishes. Then the
-returned permutations generate the geometric monodromy group, apart from trusting Arb and
-python-flint. The reasons:
-
-- Each certified disc in the `t`-plane contains no branch point.
-- Each circle around `p` contains no other point of `S`.
-- So the tracked loops are lassos with disjoint straight tails, and these generate
-  `pi_1(C - {branch points}, b)`.
-
-Points of `S` that are not branched, such as nodes, are harmless: their loops give the identity.
-
-`branch_points(f)` returns the roots of `disc_x(f) * lc_x(f)`. This set always contains every
-finite branch point, but sympy can only compute it for small examples. For large covers, pass
-the known branch locus instead.
 
 ## Usage
 
 ```python
 from monodromy import poly_from_terms, branch_points, monodromy, monodromy_group, cycle_type
 
-f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})   # t x^5 - x + 1
+f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})    # t x^5 - x + 1
 S = branch_points(f)                                       # [256/3125, 0]
-perms = monodromy(f, 0.04 + 0.03j, S)                      # base point 0.04 + 0.03 i
+perms = monodromy(f, 0.04 + 0.03j, S)                      # base point 0.04 + 0.03 i; j is the imaginary unit in Python
 print([cycle_type(s) for s in perms])                      # [[2, 1, 1, 1], [4, 1]]
 print(monodromy_group(perms).order())                      # 120 = |S_5|
 ```
@@ -107,116 +60,27 @@ integers and the value is the coefficient of `x^i t^j`:
 - `j` is the power of `t`, the base variable (the coordinate on the `t`-line).
 
 So `{(5, 1): 1, (1, 0): -1, (0, 0): 1}` is `1·x^5 t^1 - 1·x^1 t^0 + 1·x^0 t^0 = t x^5 - x + 1`.
-Monomials that are not listed have coefficient `0`.
-
-Not to be confused with this: in `0.04 + 0.03j` the `j` is Python's imaginary unit, so this is the
-complex number `0.04 + 0.03 i`.
-
-`load_json(path)` reads a polynomial stored as `{"coefficients": {"i,j": "p/q"}}`. The key `"i,j"`
-means the same as `(i, j)` above: `i` is the power of `x` and `j` the power of `t`. For example
-`{"coefficients": {"5,1": "1", "1,0": "-1", "0,0": "1"}}` is `t x^5 - x + 1`.
-
-## Input types
-
-Coefficients must be exact. Points in the `t`-plane are only used approximately, to place the lassos.
-
-| Name | Python type |
-| --- | --- |
-| rational (`RationalLike`) | `int`, `fractions.Fraction`, `flint.fmpq`, `sympy.Rational`, or a `str` such as `"-3/7"`. A `float` raises `TypeError`. |
-| algebraic | `Algebraic`: from `algebraic(...)`, from arithmetic on `Algebraic` objects, or from JSON generators (see [Algebraic coefficients](#algebraic-coefficients)) |
-| coefficient (`Coefficient`) | rational or algebraic |
-| point (`ComplexLike`) | `int`, `float` or `complex` |
-| polynomial in `Q[y]` (`PolyQ`) | `flint.fmpq_poly`, a sequence of rationals with the constant term first, or a `str` in one variable such as `"y^3 - y - 1"` |
-| `f(x, t)` (`Bivariate`) | `[C_0, C_1, ...]` with `f = sum_k C_k(x) t^k`. Each `C_k` is a `flint.fmpq_poly` if all coefficients are rational, otherwise a `list` of `Algebraic` with the constant term first. Build it with `poly_from_terms` or `load_json`. |
-| permutation (`Perm`) | `list[int]` of images: `sigma[i]` is the image of `i` |
-
-| Function | Arguments | Returns |
-| --- | --- | --- |
-| `poly_from_terms(terms)` | `dict[tuple[int, int], Coefficient]`; the key `(i, j)` gives the monomial `x^i t^j` (`i` = power of `x`, `j` = power of `t`) | `Bivariate` |
-| `load_json(path)` | `str` or path-like, to a file in the format below | `Bivariate` |
-| `algebraic(poly, approx, name=None)` | `PolyQ`, `ComplexLike`, optional `str` | `Algebraic` |
-| `branch_points(f)` | `Bivariate` | `list[complex]` |
-| `monodromy(f, base, punctures, prec=64)` | `Bivariate`; `ComplexLike` or `Algebraic`; sequence of `ComplexLike` or `Algebraic`; `int` (bits) | `list[Perm]`, one per puncture, in order |
-| `monodromy_group(perms)` | sequence of `Perm` | `sympy.combinatorics.PermutationGroup` |
-| `cycle_type(sigma)` | `Perm` | `list[int]`, decreasing |
-
-In a JSON file, each coefficient is a string such as `"-3/7"` or a JSON integer. With generators (below)
-it may also be a string that is a polynomial in them with rational coefficients, such as `"1/2 + 3*a"`.
-The same type aliases are defined at the top of `monodromy.py` and used in its type annotations.
 
 ## Algebraic coefficients
 
-A coefficient may be an algebraic number, represented exactly by an `Algebraic` object. Rational
-coefficients never need one: pass them as `int`, `Fraction`, `str` and so on. Do not call the
-`Algebraic(...)` class directly. There are three ways to get one.
+A coefficient may be an algebraic number, represented exactly by an `Algebraic` object. Rational  
+coefficients never need one: pass them as `int`, `Fraction`, `str` and so on.  ****
 
-**1. As a root of a polynomial: `algebraic(poly, approx, name=None)`.** This returns the root of `poly`
-nearest to the complex number `approx` (an `int`, `float` or `complex`). `poly` is a nonzero polynomial with
-rational coefficients, given in any of three forms:
+`algebraic(poly, approx, name=None)`**.** This returns the root of `poly`
+nearest to the complex number `approx` (an `int`, `float` or `complex`).
 
 ```python
 from flint import fmpq_poly
 from monodromy import algebraic
 
 a = algebraic([-2, 0, 1], 1.4)               # list of coefficients, constant term first: -2 + 0 y + 1 y^2
-a = algebraic(['-2', 0, '1'], 1.4)           # the entries may be any rational type, here str and int
-a = algebraic('y^2 - 2', 1.4)                # str, in any one variable name; ^ and ** both mean power
-a = algebraic(fmpq_poly([-2, 0, 1]), 1.4)    # flint.fmpq_poly
-b = algebraic('y^2 - 2', -1)                 # the other root, -sqrt(2)
-w = algebraic('y^2 + y + 1', -0.5 + 0.9j)    # exp(2 pi i / 3); 0.9j is Python's imaginary unit
-c = algebraic('(y^3 - 2) * (y^2 + 1)', 1, name='c')   # 2^(1/3); name is only used when printing
-```
+w = algebraic('y^2 + y + 1', -0.5 + 0.9j)    # exp(2 pi i / 3); j is Python's imaginary unit
+c = w ** 2 + 2
 
-The polynomial need not be irreducible or squarefree. `approx` only selects the root, so a rough value is
-enough. Ball arithmetic certifies that the selected root is strictly closer to `approx` than every other
-root. If two roots are about equally close, as with `algebraic('y^2 - 2', 0)`, a `ValueError` is raised.
-
-**2. By arithmetic on `Algebraic` objects and rationals.** The result is again an exact `Algebraic`:
-
-```python
-1 + 3 * a          # sum and product with rationals
-a * w - b          # several generators may be mixed
-a ** 3             # nonnegative int powers
-a / 2, a / '3/7'   # division by a nonzero rational (not by an algebraic number)
-```
-
-**3. From a JSON file, via `load_json`.** Name the generators under `"generators"`, then write each
-coefficient as a string that is a polynomial in those names with rational coefficients:
-
-```json
-{"generators": {"w": {"polynomial": "w^2 + w + 1", "approx": [-0.5, 0.9]}},
- "coefficients": {"3,0": "1", "1,0": "-3", "0,1": "-w"}}
-```
-
-Each generator is built with `algebraic(polynomial, approx)`. `"polynomial"` is a string or a list of
-coefficients with the constant term first, and `"approx"` is a number or `[re, im]`. The file above is
-`x^3 - 3x - w t`: the key `"0,1"` is the monomial `x^0 t^1`.
-
-Any of these can be used as a value in `poly_from_terms`, alongside rational coefficients:
-
-```python
-f = poly_from_terms({(5, 1): 1, (1, 0): -a, (0, 0): 1 + w}) # t x^5 - sqrt(2) x + 1 + w
+f = poly_from_terms({(5, 1): 1, (1, 0): -a, (0, 0): 1 + w + c}) # t x^5 - sqrt(2) x + 1 + w + c
 S = branch_points(f)
 perms = monodromy(f, 0.04 + 0.03j, S)
 ```
-
-Useful methods: `complex(a)` gives a floating-point value, and `a.is_zero()` is an exact zero test.
-
-How this stays certified:
-
-- Each coefficient is a polynomial in generators `alpha_i`, each the chosen root of an irreducible
-  `m_i` in `Q[y]`. At any precision, Arb isolates the roots of `m_i` and keeps the ball that overlaps the
-  original isolating ball. So every coefficient becomes a ball that contains its exact value. Arb's root
-  isolation and the Rouché bound are valid for every polynomial inside the coefficient balls, so the
-  certified step works without change.
-- `Algebraic.is_zero()` is exact. The value is a root of `R(z) = res(m_1, ... res(m_k, z - expr))`, a
-  polynomial over `Q`. It is zero if and only if its ball is closer to `0` than Cauchy's lower bound for the
-  nonzero roots of `R`. `poly_from_terms` uses this to drop leading coefficients that are exactly zero, so
-  the degree `n` is right.
-- `branch_points(f)` computes `g = disc_x(f) lc_x(f)` with coefficients in `Q(alpha_1, ...)` and its norm
-  `N = res(m_1, ... res(m_k, g))` in `Q[t]`. Every root of `g` is a root of `N`. A root of `N` is dropped
-  only if ball arithmetic proves that `g` is nonzero there. This removes the branch points of the conjugate
-  covers, and the result still contains every finite branch point of `f`.
 
 ## Tests
 
@@ -225,33 +89,8 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-| Test | Cover | Punctures | Result | Time |
-| --- | --- | --- | --- | --- |
-| `test_chebyshev_dihedral` | `T_5(x) - t`, degree 5 | `±1`, from `branch_points` | `D_5`, order 10 | < 1 s |
-| `test_escaping_root_symmetric` | `t x^5 - x + 1`, degree 5. A root escapes to infinity at `t = 0` | `0`, `256/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
-| `test_input_types` | — | — | every rational input type is accepted; `float` coefficients raise `TypeError` | < 1 s |
-| `test_algebraic_numbers` | — | — | root selection and exact zero tests in `Q(sqrt 2, 2^(1/3))` | < 1 s |
-| `test_algebraic_escaping_root` | `t x^5 - sqrt(2) x + 1`, plus an `x^6` term with coefficient `sqrt(2)^2 - 2 = 0` | `0`, `1024 sqrt(2)/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
-| `test_algebraic_complex_coefficient` | `x^3 - 3x - w t`, `w = exp(2 pi i/3)`, read from JSON | `±2 w^2`, from `branch_points` | `S_3`, order 6 | < 1 s |
-| `test_m23` | `F(T, V)`, bidegree (4, 23) [1] | `0`, `±sqrt(-23)` | `M_23`, order 10200960, local monodromy `(2^8 1^7, 23, 23)`, trivial at infinity | ~2 s |
-| `test_sz8` | `f(X, t)`, bidegree (65, 7) [2] | `zeta_3`, `zeta_3^2` | `Sz(8):3`, order 87360, derived subgroup `Sz(8)` of order 29120, local monodromy `3^20 1^5` twice, `13^5` at infinity | ~1 min |
-
-In the two large examples the discriminant also vanishes at nodes of the plane model: 62
-for M23 and 342 for Sz(8). The papers prove these points are unramified, so only the true
-branch points are passed. Over `C(t)` the Sz(8) polynomial has group `Sz(8):3`. The paper gets
-`Sz(8)` itself by a cubic base change, and `Sz(8)` is the derived subgroup that the test checks.
+two large examples the discriminant also vanishes at nodes of the plane model: 62  
+for M23 and 342 for Sz(8). The papers prove these points are unramified, so only the true  
+branch points are passed. Over `C(t)` the Sz(8) polynomial has group `Sz(8):3`. The paper gets  
+`Sz(8)` itself by a cubic base change, and `Sz(8)` is the derived subgroup that the test checks.  
 The tracked Sz(8) permutations are simultaneously conjugate to the ones stored in [2].
-
-Data:
-
-- `tests/data/m23.json` is `polynomial_F.m` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois),
-  converted to the format above.
-- `tests/data/sz8.json` is `data/f.json` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q),
-  copied byte for byte (released under CC0).
-
-## References
-
-1. X. Huang, B. Jackson, K.-H. Lee, B. Poonen, R. Pries, S. Zhang,
-   *The Mathieu group M23 is a Galois group over Q*, [arXiv:2608.08538](https://arxiv.org/abs/2608.08538).
-2. *Sz(8) over Q: paper, certificate and Lean formalization*,
-   <https://github.com/sebastianbiallas/sz8-over-q>.
