@@ -82,6 +82,27 @@ S = branch_points(f)
 perms = monodromy(f, 0.04 + 0.03j, S)
 ```
 
+## Branch points
+
+The punctures passed to `monodromy` must include every finite branch point. A branch point is a value
+of `t` where `f(x, t)` has fewer than `n` distinct roots: either two roots collide (the discriminant
+`disc_x(f)` vanishes) or a root escapes to infinity (the leading coefficient `lc_x(f)` vanishes). So every
+finite branch point is a root of `disc_x(f) * lc_x(f)`. This polynomial can also vanish at points that are
+not branched, such as nodes; their loops just give the identity. Infinity never needs a puncture.
+
+There are two ways to get the punctures:
+
+- **`branch_points(f)`** computes them. With rational coefficients, sympy computes
+  `disc_x(f) * lc_x(f)` exactly and Arb isolates its distinct complex roots. With algebraic coefficients,
+  this polynomial has algebraic coefficients too, so it is first multiplied by its conjugates (a norm,
+  computed by resultants) to get a polynomial over `Q`. Its roots are isolated, and a root is dropped
+  only if ball arithmetic proves the original polynomial is nonzero there. That removes the branch
+  points of the conjugate covers and keeps every true one. The symbolic discriminant is only
+  practical for small examples.
+- **By hand**, for large covers: compute the branch locus separately and pass it as a list. A root of
+  `disc_x(f) * lc_x(f)` may be left out only if it is known not to be branched, for example a node. The
+  M23 and Sz(8) tests do this.
+
 ## Tests
 
 ```
@@ -89,8 +110,22 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-two large examples the discriminant also vanishes at nodes of the plane model: 62  
-for M23 and 342 for Sz(8). The papers prove these points are unramified, so only the true  
-branch points are passed. Over `C(t)` the Sz(8) polynomial has group `Sz(8):3`. The paper gets  
-`Sz(8)` itself by a cubic base change, and `Sz(8)` is the derived subgroup that the test checks.  
-The tracked Sz(8) permutations are simultaneously conjugate to the ones stored in [2].
+The whole suite takes about 70 seconds; everything except Sz(8) takes about 2 seconds.
+
+- `t x^5 - x + 1`, degree 5. Branch points `0` and `256/3125` from `branch_points`. Group `S_5`. Under 0.1 s.
+- `16 x^5 - 20 x^3 + 5 x - t` (Chebyshev `T_5(x) - t`). Branch points `±1` from `branch_points`.
+  Group `D_5`. Under 0.1 s.
+- `t x^5 - sqrt(2) x + 1`. Branch points `0` and `1024 sqrt(2)/3125` from `branch_points`; the
+  conjugate point `-1024 sqrt(2)/3125` must be dropped. Group `S_5`. Under 0.1 s.
+- `x^3 - 3x - w t` with `w = exp(2 pi i/3)`, read from JSON. Branch points `±2 w^2` from
+  `branch_points`; the conjugate points `±2 w` must be dropped. Group `S_3`. Under 0.1 s.
+- M23: `F(T, V)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V`
+  and 4 in `T`. Branch points `0` and `±sqrt(-23)`, passed by hand: the discriminant also vanishes at 62
+  nodes, which the paper proves are unramified. Group `M_23`. About 2 s.
+- Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q),
+  degree 65 in `X` and 7 in `t`. Branch points the primitive cube roots of unity, passed by hand: the
+  discriminant also vanishes at 342 nodes, which the paper proves are unramified. Group `Sz(8):3`,
+  whose derived subgroup is `Sz(8)`. About 70 s.
+
+Two further tests (`test_input_types`, `test_algebraic_numbers`) check input handling and exact
+arithmetic on algebraic numbers, and track no cover.
