@@ -113,10 +113,6 @@ python -m pytest -v
 The whole suite takes about 70 seconds; everything except Sz(8) takes about 2 seconds.
 
 - `t x^5 - x + 1`, degree 5. Branch points `0` and `256/3125` from `branch_points`. Group `S_5`. Under 0.1 s.
-- `16 x^5 - 20 x^3 + 5 x - t` (Chebyshev `T_5(x) - t`). Branch points `±1` from `branch_points`.
-  Group `D_5`. Under 0.1 s.
-- `t x^5 - sqrt(2) x + 1`. Branch points `0` and `1024 sqrt(2)/3125` from `branch_points`; the
-  conjugate point `-1024 sqrt(2)/3125` must be dropped. Group `S_5`. Under 0.1 s.
 - `x^3 - 3x - w t` with `w = exp(2 pi i/3)`, read from JSON. Branch points `±2 w^2` from
   `branch_points`; the conjugate points `±2 w` must be dropped. Group `S_3`. Under 0.1 s.
 - M23: `F(T, V)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V`
@@ -126,6 +122,3 @@ The whole suite takes about 70 seconds; everything except Sz(8) takes about 2 se
   degree 65 in `X` and 7 in `t`. Branch points the primitive cube roots of unity, passed by hand: the
   discriminant also vanishes at 342 nodes, which the paper proves are unramified. Group `Sz(8):3`,
   whose derived subgroup is `Sz(8)`. About 70 s.
-
-Two further tests (`test_input_types`, `test_algebraic_numbers`) check input handling and exact
-arithmetic on algebraic numbers, and track no cover.

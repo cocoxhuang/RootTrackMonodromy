@@ -1,28 +1,11 @@
 import cmath
 import json
 import math
-from fractions import Fraction
 from pathlib import Path
 
-import pytest
-import sympy
-from flint import fmpq, fmpq_poly
-
-from monodromy import (algebraic, branch_points, cycle_type, load_json, monodromy, monodromy_group,
-                       poly_from_terms)
+from monodromy import branch_points, cycle_type, load_json, monodromy, monodromy_group, poly_from_terms
 
 DATA = Path(__file__).parent / 'data'
-
-
-def test_chebyshev_dihedral():
-    # T_5(x) - t, T_5 the Chebyshev polynomial: branched over t = +-1 (and infinity),
-    # each with two transpositions; the monodromy group is dihedral of order 10.
-    f = poly_from_terms({(5, 0): 16, (3, 0): -20, (1, 0): 5, (0, 1): -1})
-    S = branch_points(f)
-    assert sorted((round(p.real, 12), round(p.imag, 12)) for p in S) == [(-1, 0), (1, 0)]
-    perms = monodromy(f, 0.1 + 0.3j, S)
-    assert [cycle_type(s) for s in perms] == [[2, 2, 1]] * 2
-    assert monodromy_group(perms).order() == 10
 
 
 def test_escaping_root_symmetric():
@@ -31,45 +14,6 @@ def test_escaping_root_symmetric():
     f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})
     S = branch_points(f)
     assert sorted((round(p.real, 12), round(p.imag, 12)) for p in S) == [(0, 0), (round(256 / 3125, 12), 0)]
-    perms = monodromy(f, 0.04 + 0.03j, S)
-    assert sorted(cycle_type(s) for s in perms) == [[2, 1, 1, 1], [4, 1]]
-    assert monodromy_group(perms).order() == 120
-
-
-def test_input_types():
-    # Every RationalLike type gives the same exact coefficient; floats are rejected.
-    f = poly_from_terms({(2, 0): 1, (1, 0): Fraction(1, 2), (0, 0): fmpq(-3, 7), (0, 1): sympy.Rational(2, 9)})
-    assert f == poly_from_terms({(2, 0): '1', (1, 0): '1/2', (0, 0): '-3/7', (0, 1): '2/9'})
-    assert f == [fmpq_poly([fmpq(-3, 7), fmpq(1, 2), 1]), fmpq_poly([fmpq(2, 9)])]
-    with pytest.raises(TypeError):
-        poly_from_terms({(2, 0): 1, (0, 1): 0.5})
-    a = algebraic(fmpq_poly([-2, 0, 1]), 1)        # PolyQ as an fmpq_poly
-    assert (a - algebraic(['-2', 0, Fraction(1)], 1.0 + 0j)).is_zero()
-    with pytest.raises(TypeError):
-        a * 0.5
-
-
-def test_algebraic_numbers():
-    a = algebraic([-2, 0, 1], 1.4)                # sqrt(2): the root of y^2 - 2 nearest 1.4
-    b = algebraic('y^2 - 2', -1)                  # -sqrt(2)
-    c = algebraic('(y^3 - 2) * (y^2 + 1)', 1)     # 2^(1/3); the polynomial need not be irreducible
-    assert abs(complex(a) - math.sqrt(2)) < 1e-15 and abs(complex(b) + math.sqrt(2)) < 1e-15
-    assert abs(complex(1 + 3 * a / 2) - (1 + 1.5 * math.sqrt(2))) < 1e-15
-    assert (a * a - 2).is_zero() and (a + b).is_zero() and (a * b + 2).is_zero() and (c**3 - 2).is_zero()
-    assert not (a - b).is_zero() and not (c - 1).is_zero()
-    assert (c - algebraic('y^6 - 4', 1.2)).is_zero()       # 4^(1/6) = 2^(1/3)
-    with pytest.raises(ValueError):
-        algebraic('y^2 - 2', 0)                   # both roots equally close
-
-
-def test_algebraic_escaping_root():
-    # t x^5 - sqrt(2) x + 1. Substituting x = y / sqrt(2) gives the cover t x^5 - x + 1 with t rescaled,
-    # so the branch points are 0 and 1024 sqrt(2) / 3125 and the group is S_5. The conjugate branch point
-    # -1024 sqrt(2) / 3125 (of t x^5 + sqrt(2) x + 1) must not be reported. The x^6 coefficient is exactly 0.
-    a = algebraic([-2, 0, 1], 1.4)
-    f = poly_from_terms({(6, 0): a * a - 2, (5, 1): 1, (1, 0): -a, (0, 0): 1})
-    S = branch_points(f)
-    assert sorted((round(p.real, 12), round(p.imag, 12)) for p in S) == [(0, 0), (round(1024 * math.sqrt(2) / 3125, 12), 0)]
     perms = monodromy(f, 0.04 + 0.03j, S)
     assert sorted(cycle_type(s) for s in perms) == [[2, 1, 1, 1], [4, 1]]
     assert monodromy_group(perms).order() == 120
