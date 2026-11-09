@@ -41,7 +41,8 @@ run `python docs/make_animation.py`.
 ## The certified step
 
 At `t0`, Arb (via python-flint) isolates the roots `rho_l` of `f0 = f(., t0)` in balls
-`B(c_l, r_l)`, one root per ball. Expand `f(x, t0 + s) = sum_j D_j(x) s^j`. Partial fractions give
+`B(c_l, r_l)`, one root per ball. Expand `f(x, t0 + s) = sum_j D_j(x) s^j`. In this section `j` is the
+power of the step `s`, so `D_j(x)` is the coefficient of `s^j` (and `D_0 = f0`). Partial fractions give
 
 ```
 D_j / f0 = q_j + sum_l w_jl / (x - rho_l),    w_jl = D_j(rho_l) / f0'(rho_l),   q_j = lc_x(D_j) / lc_x(f0).
@@ -92,15 +93,28 @@ the known branch locus instead.
 ```python
 from monodromy import poly_from_terms, branch_points, monodromy, monodromy_group, cycle_type
 
-f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})   # t x^5 - x + 1, keys (deg_x, deg_t)
+f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})   # t x^5 - x + 1
 S = branch_points(f)                                       # [256/3125, 0]
-perms = monodromy(f, 0.04 + 0.03j, S)                      # one permutation per puncture
+perms = monodromy(f, 0.04 + 0.03j, S)                      # base point 0.04 + 0.03 i
 print([cycle_type(s) for s in perms])                      # [[2, 1, 1, 1], [4, 1]]
 print(monodromy_group(perms).order())                      # 120 = |S_5|
 ```
 
-`load_json(path)` reads a polynomial stored as `{"coefficients": {"i,j": "p/q"}}`, where `i` is
-the exponent of `x` and `j` the exponent of `t`.
+`poly_from_terms` takes a dict with one entry per monomial. The key is a pair `(i, j)` of nonnegative
+integers and the value is the coefficient of `x^i t^j`:
+
+- `i` is the power of `x`, the fibre variable (the variable whose roots are tracked);
+- `j` is the power of `t`, the base variable (the coordinate on the `t`-line).
+
+So `{(5, 1): 1, (1, 0): -1, (0, 0): 1}` is `1·x^5 t^1 - 1·x^1 t^0 + 1·x^0 t^0 = t x^5 - x + 1`.
+Monomials that are not listed have coefficient `0`.
+
+Not to be confused with this: in `0.04 + 0.03j` the `j` is Python's imaginary unit, so this is the
+complex number `0.04 + 0.03 i`.
+
+`load_json(path)` reads a polynomial stored as `{"coefficients": {"i,j": "p/q"}}`. The key `"i,j"`
+means the same as `(i, j)` above: `i` is the power of `x` and `j` the power of `t`. For example
+`{"coefficients": {"5,1": "1", "1,0": "-1", "0,0": "1"}}` is `t x^5 - x + 1`.
 
 ## Input types
 
@@ -109,7 +123,7 @@ Coefficients must be exact. Points in the `t`-plane are only used approximately,
 | Name | Python type |
 | --- | --- |
 | rational (`RationalLike`) | `int`, `fractions.Fraction`, `flint.fmpq`, `sympy.Rational`, or a `str` such as `"-3/7"`. A `float` raises `TypeError`. |
-| algebraic | `Algebraic`, made by `algebraic(...)` (see below) |
+| algebraic | `Algebraic`: from `algebraic(...)`, from arithmetic on `Algebraic` objects, or from JSON generators (see [Algebraic coefficients](#algebraic-coefficients)) |
 | coefficient (`Coefficient`) | rational or algebraic |
 | point (`ComplexLike`) | `int`, `float` or `complex` |
 | polynomial in `Q[y]` (`PolyQ`) | `flint.fmpq_poly`, a sequence of rationals with the constant term first, or a `str` in one variable such as `"y^3 - y - 1"` |
@@ -118,7 +132,7 @@ Coefficients must be exact. Points in the `t`-plane are only used approximately,
 
 | Function | Arguments | Returns |
 | --- | --- | --- |
-| `poly_from_terms(terms)` | `dict[tuple[int, int], Coefficient]`; key `(i, j)` is the exponent pair of `x^i t^j` | `Bivariate` |
+| `poly_from_terms(terms)` | `dict[tuple[int, int], Coefficient]`; the key `(i, j)` gives the monomial `x^i t^j` (`i` = power of `x`, `j` = power of `t`) | `Bivariate` |
 | `load_json(path)` | `str` or path-like, to a file in the format below | `Bivariate` |
 | `algebraic(poly, approx, name=None)` | `PolyQ`, `ComplexLike`, optional `str` | `Algebraic` |
 | `branch_points(f)` | `Bivariate` | `list[complex]` |
@@ -132,21 +146,61 @@ The same type aliases are defined at the top of `monodromy.py` and used in its t
 
 ## Algebraic coefficients
 
-`algebraic(poly, approx)` is the root of a polynomial with rational coefficients that is nearest to the
-complex number `approx`. The polynomial `poly` is a `PolyQ`: an `fmpq_poly`, a list of rationals (constant
-term first) or a string. It need not be irreducible. `approx` is an `int`, `float` or `complex`. Ball arithmetic certifies that the chosen root is strictly the nearest, otherwise a
-`ValueError` is raised. The result is an exact `Algebraic`. These can be combined with `+`, `-`, `*`,
-nonnegative `int` powers and division by nonzero rationals, and used as coefficients in `poly_from_terms`.
+A coefficient may be an algebraic number, represented exactly by an `Algebraic` object. Rational
+coefficients never need one: pass them as `int`, `Fraction`, `str` and so on. Do not call the
+`Algebraic(...)` class directly. There are three ways to get one.
+
+**1. As a root of a polynomial: `algebraic(poly, approx, name=None)`.** This returns the root of `poly`
+nearest to the complex number `approx` (an `int`, `float` or `complex`). `poly` is a nonzero polynomial with
+rational coefficients, given in any of three forms:
 
 ```python
+from flint import fmpq_poly
 from monodromy import algebraic
 
-a = algebraic([-2, 0, 1], 1.4)                              # sqrt(2), the root of y^2 - 2 near 1.4
-w = algebraic('y^2 + y + 1', -0.5 + 0.9j)                   # exp(2 pi i / 3)
+a = algebraic([-2, 0, 1], 1.4)               # list of coefficients, constant term first: -2 + 0 y + 1 y^2
+a = algebraic(['-2', 0, '1'], 1.4)           # the entries may be any rational type, here str and int
+a = algebraic('y^2 - 2', 1.4)                # str, in any one variable name; ^ and ** both mean power
+a = algebraic(fmpq_poly([-2, 0, 1]), 1.4)    # flint.fmpq_poly
+b = algebraic('y^2 - 2', -1)                 # the other root, -sqrt(2)
+w = algebraic('y^2 + y + 1', -0.5 + 0.9j)    # exp(2 pi i / 3); 0.9j is Python's imaginary unit
+c = algebraic('(y^3 - 2) * (y^2 + 1)', 1, name='c')   # 2^(1/3); name is only used when printing
+```
+
+The polynomial need not be irreducible or squarefree. `approx` only selects the root, so a rough value is
+enough. Ball arithmetic certifies that the selected root is strictly closer to `approx` than every other
+root. If two roots are about equally close, as with `algebraic('y^2 - 2', 0)`, a `ValueError` is raised.
+
+**2. By arithmetic on `Algebraic` objects and rationals.** The result is again an exact `Algebraic`:
+
+```python
+1 + 3 * a          # sum and product with rationals
+a * w - b          # several generators may be mixed
+a ** 3             # nonnegative int powers
+a / 2, a / '3/7'   # division by a nonzero rational (not by an algebraic number)
+```
+
+**3. From a JSON file, via `load_json`.** Name the generators under `"generators"`, then write each
+coefficient as a string that is a polynomial in those names with rational coefficients:
+
+```json
+{"generators": {"w": {"polynomial": "w^2 + w + 1", "approx": [-0.5, 0.9]}},
+ "coefficients": {"3,0": "1", "1,0": "-3", "0,1": "-w"}}
+```
+
+Each generator is built with `algebraic(polynomial, approx)`. `"polynomial"` is a string or a list of
+coefficients with the constant term first, and `"approx"` is a number or `[re, im]`. The file above is
+`x^3 - 3x - w t`: the key `"0,1"` is the monomial `x^0 t^1`.
+
+Any of these can be used as a value in `poly_from_terms`, alongside rational coefficients:
+
+```python
 f = poly_from_terms({(5, 1): 1, (1, 0): -a, (0, 0): 1 + w}) # t x^5 - sqrt(2) x + 1 + w
 S = branch_points(f)
 perms = monodromy(f, 0.04 + 0.03j, S)
 ```
+
+Useful methods: `complex(a)` gives a floating-point value, and `a.is_zero()` is an exact zero test.
 
 How this stays certified:
 
@@ -163,15 +217,6 @@ How this stays certified:
   `N = res(m_1, ... res(m_k, g))` in `Q[t]`. Every root of `g` is a root of `N`. A root of `N` is dropped
   only if ball arithmetic proves that `g` is nonzero there. This removes the branch points of the conjugate
   covers, and the result still contains every finite branch point of `f`.
-
-In JSON, name the generators and write the coefficients as polynomials in them:
-
-```json
-{"generators": {"w": {"polynomial": "w^2 + w + 1", "approx": [-0.5, 0.9]}},
- "coefficients": {"3,0": "1", "1,0": "-3", "0,1": "-w"}}
-```
-
-`approx` is a number or `[re, im]`. The polynomial may also be a list of coefficients, constant term first.
 
 ## Tests
 
