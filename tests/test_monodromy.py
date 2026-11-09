@@ -1,9 +1,12 @@
 import cmath
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
+import sympy
+from flint import fmpq, fmpq_poly
 
 from monodromy import (algebraic, branch_points, cycle_type, load_json, monodromy, monodromy_group,
                        poly_from_terms)
@@ -31,6 +34,19 @@ def test_escaping_root_symmetric():
     perms = monodromy(f, 0.04 + 0.03j, S)
     assert sorted(cycle_type(s) for s in perms) == [[2, 1, 1, 1], [4, 1]]
     assert monodromy_group(perms).order() == 120
+
+
+def test_input_types():
+    # Every RationalLike type gives the same exact coefficient; floats are rejected.
+    f = poly_from_terms({(2, 0): 1, (1, 0): Fraction(1, 2), (0, 0): fmpq(-3, 7), (0, 1): sympy.Rational(2, 9)})
+    assert f == poly_from_terms({(2, 0): '1', (1, 0): '1/2', (0, 0): '-3/7', (0, 1): '2/9'})
+    assert f == [fmpq_poly([fmpq(-3, 7), fmpq(1, 2), 1]), fmpq_poly([fmpq(2, 9)])]
+    with pytest.raises(TypeError):
+        poly_from_terms({(2, 0): 1, (0, 1): 0.5})
+    a = algebraic(fmpq_poly([-2, 0, 1]), 1)        # PolyQ as an fmpq_poly
+    assert (a - algebraic(['-2', 0, Fraction(1)], 1.0 + 0j)).is_zero()
+    with pytest.raises(TypeError):
+        a * 0.5
 
 
 def test_algebraic_numbers():

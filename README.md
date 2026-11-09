@@ -102,13 +102,41 @@ print(monodromy_group(perms).order())                      # 120 = |S_5|
 `load_json(path)` reads a polynomial stored as `{"coefficients": {"i,j": "p/q"}}`, where `i` is
 the exponent of `x` and `j` the exponent of `t`.
 
+## Input types
+
+Coefficients must be exact. Points in the `t`-plane are only used approximately, to place the lassos.
+
+| Name | Python type |
+| --- | --- |
+| rational (`RationalLike`) | `int`, `fractions.Fraction`, `flint.fmpq`, `sympy.Rational`, or a `str` such as `"-3/7"`. A `float` raises `TypeError`. |
+| algebraic | `Algebraic`, made by `algebraic(...)` (see below) |
+| coefficient (`Coefficient`) | rational or algebraic |
+| point (`ComplexLike`) | `int`, `float` or `complex` |
+| polynomial in `Q[y]` (`PolyQ`) | `flint.fmpq_poly`, a sequence of rationals with the constant term first, or a `str` in one variable such as `"y^3 - y - 1"` |
+| `f(x, t)` (`Bivariate`) | `[C_0, C_1, ...]` with `f = sum_k C_k(x) t^k`. Each `C_k` is a `flint.fmpq_poly` if all coefficients are rational, otherwise a `list` of `Algebraic` with the constant term first. Build it with `poly_from_terms` or `load_json`. |
+| permutation (`Perm`) | `list[int]` of images: `sigma[i]` is the image of `i` |
+
+| Function | Arguments | Returns |
+| --- | --- | --- |
+| `poly_from_terms(terms)` | `dict[tuple[int, int], Coefficient]`; key `(i, j)` is the exponent pair of `x^i t^j` | `Bivariate` |
+| `load_json(path)` | `str` or path-like, to a file in the format below | `Bivariate` |
+| `algebraic(poly, approx, name=None)` | `PolyQ`, `ComplexLike`, optional `str` | `Algebraic` |
+| `branch_points(f)` | `Bivariate` | `list[complex]` |
+| `monodromy(f, base, punctures, prec=64)` | `Bivariate`; `ComplexLike` or `Algebraic`; sequence of `ComplexLike` or `Algebraic`; `int` (bits) | `list[Perm]`, one per puncture, in order |
+| `monodromy_group(perms)` | sequence of `Perm` | `sympy.combinatorics.PermutationGroup` |
+| `cycle_type(sigma)` | `Perm` | `list[int]`, decreasing |
+
+In a JSON file, each coefficient is a string such as `"-3/7"` or a JSON integer. With generators (below)
+it may also be a string that is a polynomial in them with rational coefficients, such as `"1/2 + 3*a"`.
+The same type aliases are defined at the top of `monodromy.py` and used in its type annotations.
+
 ## Algebraic coefficients
 
 `algebraic(poly, approx)` is the root of a polynomial with rational coefficients that is nearest to the
-complex number `approx`. The polynomial is a list (constant term first) or a string, and need not be
-irreducible. Ball arithmetic certifies that the chosen root is strictly the nearest, otherwise a
+complex number `approx`. The polynomial `poly` is a `PolyQ`: an `fmpq_poly`, a list of rationals (constant
+term first) or a string. It need not be irreducible. `approx` is an `int`, `float` or `complex`. Ball arithmetic certifies that the chosen root is strictly the nearest, otherwise a
 `ValueError` is raised. The result is an exact `Algebraic`. These can be combined with `+`, `-`, `*`,
-integer powers and division by rationals, and used as coefficients in `poly_from_terms`.
+nonnegative `int` powers and division by nonzero rationals, and used as coefficients in `poly_from_terms`.
 
 ```python
 from monodromy import algebraic
@@ -156,6 +184,7 @@ python -m pytest -v
 | --- | --- | --- | --- | --- |
 | `test_chebyshev_dihedral` | `T_5(x) - t`, degree 5 | `±1`, from `branch_points` | `D_5`, order 10 | < 1 s |
 | `test_escaping_root_symmetric` | `t x^5 - x + 1`, degree 5. A root escapes to infinity at `t = 0` | `0`, `256/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
+| `test_input_types` | — | — | every rational input type is accepted; `float` coefficients raise `TypeError` | < 1 s |
 | `test_algebraic_numbers` | — | — | root selection and exact zero tests in `Q(sqrt 2, 2^(1/3))` | < 1 s |
 | `test_algebraic_escaping_root` | `t x^5 - sqrt(2) x + 1`, plus an `x^6` term with coefficient `sqrt(2)^2 - 2 = 0` | `0`, `1024 sqrt(2)/3125`, from `branch_points` | `S_5`, order 120 | < 1 s |
 | `test_algebraic_complex_coefficient` | `x^3 - 3x - w t`, `w = exp(2 pi i/3)`, read from JSON | `±2 w^2`, from `branch_points` | `S_3`, order 6 | < 1 s |

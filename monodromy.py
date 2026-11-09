@@ -31,19 +31,34 @@ Q(alpha_1, ..., alpha_m), where alpha_i is the root of a rational polynomial nea
 approximation. The tracker only ever uses Arb balls that contain the exact coefficients, so the
 argument above is unchanged.
 """
+from __future__ import annotations
+
 import cmath
 import itertools
 import json
 import math
+import numbers
+import os
 from fractions import Fraction
+from typing import Optional, Sequence, Union
 
 import flint
 import sympy
 from flint import acb, acb_poly, arb, fmpq, fmpq_poly
 from sympy.combinatorics import Permutation, PermutationGroup
 
+# Input types. Coefficients must be exact: a float is rejected with a TypeError.
+#   RationalLike  an exact rational: int, Fraction, flint.fmpq, sympy.Rational, or a string such as '-3/7'.
+#   ComplexLike   an approximate complex number: int, float or complex (an Algebraic is also accepted where
+#                 noted, and is then replaced by a 53-bit approximation).
+#   PolyQ         a univariate polynomial in Q[y]: a flint.fmpq_poly, a sequence of RationalLike
+#                 coefficients with the constant term first, or a string in one variable such as 'y^3 - y - 1'.
+RationalLike = Union[int, Fraction, fmpq, sympy.Rational, str]
+ComplexLike = Union[int, float, complex]
+PolyQ = Union[fmpq_poly, Sequence[RationalLike], str]
 
-def _qpoly(poly):
+
+def _qpoly(poly: PolyQ) -> fmpq_poly:
     """fmpq_poly from an fmpq_poly, a coefficient list (constant term first) or a string in one variable."""
     if isinstance(poly, fmpq_poly):
         return poly
@@ -55,8 +70,17 @@ def _qpoly(poly):
     return fmpq_poly([_fmpq(c) for c in poly])
 
 
-def _fmpq(c):
-    c = Fraction(str(c)) if isinstance(c, (str, sympy.Rational)) else Fraction(c)
+def _fmpq(c: RationalLike) -> fmpq:
+    """fmpq from an exact rational (RationalLike). Floats and other inexact numbers raise TypeError."""
+    if isinstance(c, fmpq):
+        return c
+    if isinstance(c, (str, sympy.Rational)):
+        c = Fraction(str(c).strip())
+    elif isinstance(c, numbers.Rational):
+        c = Fraction(c)
+    else:
+        raise TypeError('expected an exact rational (int, Fraction, fmpq, sympy.Rational or str '
+                        "such as '3/7'), got %s %r" % (type(c).__name__, c))
     return fmpq(c.numerator, c.denominator)
 
 
@@ -90,8 +114,9 @@ class _Root:
 
 class Algebraic:
     """An exact algebraic number: a polynomial with rational coefficients in finitely many generators,
-    each a root of a polynomial in Q[y] (made with `algebraic`). Supports +, -, * and integer powers,
-    with each other and with rationals, and division by nonzero rationals.
+    each a root of a polynomial in Q[y] (made with `algebraic`). Supports +, -, * and nonnegative int
+    powers, with each other and with RationalLike values, and division by nonzero RationalLike values.
+    Build one with `algebraic` rather than calling the constructor.
 
     `expr` is a sympy expression in the generators' symbols and `gens` maps each symbol to its _Root."""
 
@@ -105,13 +130,11 @@ class Algebraic:
         self._cache, self._zero = {}, None
 
     @staticmethod
-    def _coerce(other):
+    def _coerce(other: Coefficient) -> Algebraic:
         if isinstance(other, Algebraic):
             return other
-        if isinstance(other, fmpq):
-            other = Fraction(int(other.p), int(other.q))
-        c = Fraction(other)
-        return Algebraic(sympy.Rational(c.numerator, c.denominator))
+        c = _fmpq(other)
+        return Algebraic(sympy.Rational(int(c.p), int(c.q)))
 
     def _op(self, other, fn):
         other = self._coerce(other)
@@ -130,7 +153,8 @@ class Algebraic:
             if other.gens:
                 raise TypeError('only division by rationals is supported')
             other = other.expr
-        return Algebraic(self.expr / sympy.Rational(str(Fraction(other))), self.gens)
+        c = _fmpq(other)
+        return Algebraic(self.expr / sympy.Rational(int(c.p), int(c.q)), self.gens)
 
     def __pow__(self, k):
         if not isinstance(k, int) or k < 0:
@@ -148,10 +172,10 @@ class Algebraic:
         finally:
             flint.ctx.prec = old
 
-    def is_rational(self):
+    def is_rational(self) -> bool:
         return not self.gens
 
-    def enclosure(self):
+    def enclosure(self) -> acb:
         """An acb ball containing the number, computed at the current flint.ctx.prec."""
         prec = flint.ctx.prec
         if prec not in self._cache:
@@ -169,7 +193,7 @@ class Algebraic:
             self._cache[prec] = val
         return self._cache[prec]
 
-    def is_zero(self):
+    def is_zero(self) -> bool:
         """Exact zero test. The value is a root of R(z) = res(m_1, ... res(m_k, z - expr)), so it is zero iff
         its ball is closer to 0 than any nonzero root of R (bounded below by Cauchy's bound)."""
         if self._zero is None:
@@ -210,15 +234,29 @@ class Algebraic:
             flint.ctx.prec = old
 
 
+# A coefficient of f: exact rational or exact algebraic.
+Coefficient = Union[RationalLike, Algebraic]
+# The polynomial f(x, t) = sum_k C_k(x) t^k as [C_0, C_1, ...], returned by poly_from_terms and load_json.
+# If every coefficient is rational, each C_k is an fmpq_poly in x; otherwise each C_k is a list of
+# Algebraic, constant term first.
+Bivariate = Union[list[fmpq_poly], list[list[Algebraic]]]
+# A permutation of {0, ..., n-1} as its list of images: sigma[i] is the image of i.
+Perm = list[int]
+
 _names = itertools.count()
 
 
-def algebraic(poly, approx, name=None):
+def algebraic(poly: PolyQ, approx: ComplexLike, name: Optional[str] = None) -> Algebraic:
     """The root of `poly` nearest to the complex number `approx`, as an exact Algebraic.
 
-    `poly` is a nonzero polynomial with rational coefficients: a list (constant term first), an fmpq_poly,
-    or a string such as 'y^3 - y - 1'. It need not be irreducible or squarefree. The nearest root is
-    certified in ball arithmetic; a ValueError is raised if two roots are (nearly) equally close."""
+    poly:   PolyQ, a nonzero polynomial with rational coefficients: an fmpq_poly, a sequence of
+            RationalLike (constant term first), or a string in one variable such as 'y^3 - y - 1'.
+            It need not be irreducible or squarefree.
+    approx: ComplexLike (int, float or complex), only used to select the root.
+    name:   optional str, used when printing.
+
+    The nearest root is certified in ball arithmetic; a ValueError is raised if two roots are (nearly)
+    equally close to approx."""
     p = _qpoly(poly)
     if p.degree() < 1:
         raise ValueError('polynomial must have positive degree')
@@ -228,7 +266,7 @@ def algebraic(poly, approx, name=None):
         while prec <= 2**12:
             flint.ctx.prec = prec
             cands = [(g, z) for g in factors for z in _isolate(g, prec)]
-            d = [abs(z - acb(approx)) for _, z in cands]
+            d = [abs(z - acb(complex(approx))) for _, z in cands]
             best = [k for k in range(len(d)) if all(d[k] < d[l] for l in range(len(d)) if l != k)]
             if best:
                 g, z = cands[best[0]]
@@ -240,12 +278,15 @@ def algebraic(poly, approx, name=None):
     raise ValueError('no root of %s is strictly nearest to %s' % (p, approx))
 
 
-def poly_from_terms(terms):
+def poly_from_terms(terms: dict[tuple[int, int], Coefficient]) -> Bivariate:
     """Return f as [C_0, C_1, ...] with f = sum_k C_k(x) t^k.
 
-    `terms` maps (i, j) to the coefficient of x^i t^j: an int, Fraction, str like '3/7', or Algebraic.
-    If all coefficients are rational, each C_k is an fmpq_poly. Otherwise each C_k is a list of
-    Algebraic coefficients (constant term first) with no exactly-zero entry at the top."""
+    terms:  dict mapping (i, j), a pair of nonnegative ints, to the coefficient of x^i t^j. Each
+            coefficient is RationalLike (int, Fraction, fmpq, sympy.Rational or a str like '3/7') or
+            Algebraic. Floats are rejected.
+
+    Returns a Bivariate. If all coefficients are rational, each C_k is an fmpq_poly. Otherwise each C_k is
+    a list of Algebraic coefficients (constant term first) with no exactly-zero entry at the top."""
     alg = any(isinstance(c, Algebraic) and not c.is_rational() for c in terms.values())
     rows = [[0] * (1 + max(i for i, _ in terms)) for _ in range(1 + max(j for _, j in terms))]
     for (i, j), c in terms.items():
@@ -262,12 +303,16 @@ def poly_from_terms(terms):
     return rows
 
 
-def load_json(path):
-    """Read {"coefficients": {"i,j": "p/q", ...}}, where i is the exponent of x and j that of t.
+def load_json(path: Union[str, os.PathLike]) -> Bivariate:
+    """Read f from the JSON file at `path` (str or path-like) and return it as a Bivariate.
+
+    The file holds {"coefficients": {"i,j": c, ...}}, where i is the exponent of x and j that of t, and
+    each c is an exact rational: a string such as "-3/7" or a JSON integer.
 
     Optionally, "generators": {"a": {"polynomial": "a^2 - 2", "approx": [1.4, 0]}, ...} names algebraic
-    numbers (see `algebraic`; the polynomial may also be a list, constant term first, and approx a
-    number or [re, im]). Coefficients may then be polynomials in the generators, such as "1/2 + 3*a"."""
+    numbers (see `algebraic`). "polynomial" is a string in one variable or a list of rationals (strings or
+    integers, constant term first); "approx" is a number or [re, im]. Coefficients may then be strings
+    that are polynomials in the generators with rational coefficients, such as "1/2 + 3*a"."""
     with open(path) as fh:
         data = json.load(fh)
     gens = {}
@@ -299,8 +344,11 @@ def _acb_poly(C):
     return acb_poly([c.enclosure() for c in C])
 
 
-def branch_points(f):
+def branch_points(f: Bivariate) -> list[complex]:
     """Roots of disc_x(f) * lc_x(f): a finite set containing every finite branch point.
+
+    f is a Bivariate (from poly_from_terms or load_json). Returns a list of complex numbers (53-bit
+    approximations of the roots).
 
     It may also contain points that are not branched, such as nodes; their loops are trivial.
     With algebraic coefficients, g = disc_x(f) * lc_x(f) has coefficients in Q(alpha_1, ...). Its roots are
@@ -356,9 +404,10 @@ def branch_points(f):
 class Cover:
     """The cover f(x, t) = 0 over the t-line, with f = sum_k C_k(x) t^k.
 
-    Each C_k is an fmpq_poly or a list of Algebraic coefficients (see poly_from_terms)."""
+    f is a Bivariate: each C_k is an fmpq_poly or a list of Algebraic coefficients (see poly_from_terms).
+    prec is the initial working precision in bits (int)."""
 
-    def __init__(self, f, prec=64):
+    def __init__(self, f: Bivariate, prec: int = 64):
         self.C, self.prec, self.steps = f, prec, 0
         self.n = max(_degree(c) for c in f)
 
@@ -441,19 +490,27 @@ class Cover:
         return rts
 
 
-def lasso(b, p, r, m=16):
+def lasso(b: complex, p: complex, r: float, m: int = 16) -> list[complex]:
     """Polygon: b to the circle |t - p| = r, once around it counterclockwise (m sides), back to b."""
     e = r * (b - p) / abs(b - p)
     circle = [p + e * cmath.exp(2j * math.pi * k / m) for k in range(m)]
     return [b] + circle + [circle[0], b]
 
 
-def monodromy(f, base, punctures, prec=64):
+def monodromy(f: Bivariate, base: Union[ComplexLike, Algebraic],
+              punctures: Sequence[Union[ComplexLike, Algebraic]], prec: int = 64) -> list[Perm]:
     """Return one permutation per puncture p: the action of the lasso around p, based at `base`.
 
+    f:          Bivariate, from poly_from_terms or load_json; squarefree in x.
+    base:       ComplexLike or Algebraic, a point that is not a branch point.
+    punctures:  sequence of ComplexLike or Algebraic, containing every finite branch point.
+    prec:       initial working precision in bits (int); it is raised automatically when needed.
+
+    Returns a list of Perm (lists of ints), one per puncture, in the order given.
     sigma[i] = k means root i of f(x, base) continues to root k (roots in Arb's order).
     The circle around p has radius 1/3 of the distance from p to the nearest other puncture
     or to the base, so it encloses no other puncture."""
+    base, punctures = complex(base), [complex(p) for p in punctures]
     X = Cover(f, prec)
     start = X.roots(base)
     perms = []
@@ -467,13 +524,13 @@ def monodromy(f, base, punctures, prec=64):
     return perms
 
 
-def monodromy_group(perms):
-    """The permutation group generated by the local monodromy permutations."""
+def monodromy_group(perms: Sequence[Perm]) -> PermutationGroup:
+    """The sympy PermutationGroup generated by the local monodromy permutations (each a Perm)."""
     return PermutationGroup([Permutation(s) for s in perms])
 
 
-def cycle_type(sigma):
-    """Cycle lengths of a permutation given as an image list, in decreasing order."""
+def cycle_type(sigma: Perm) -> list[int]:
+    """Cycle lengths of a permutation given as an image list (Perm), in decreasing order."""
     seen, out = set(), []
     for i in range(len(sigma)):
         length, j = 0, i
