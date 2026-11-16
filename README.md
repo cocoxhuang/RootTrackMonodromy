@@ -110,7 +110,7 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-The whole suite takes about 70 seconds; everything except Sz(8) takes about 2 seconds.
+The whole suite takes about 4 minutes; everything except Sz(8) and PSU3(4) takes about 2 seconds.
 
 - `t x^5 - x + 1`, degree 5. Branch points `0` and `256/3125` from `branch_points`. Group `S_5`. Under 0.1 s.
 - `x^3 - 3x - w t` with `w = exp(2 pi i/3)`, read from JSON. Branch points `±2 w^2` from
@@ -122,3 +122,9 @@ The whole suite takes about 70 seconds; everything except Sz(8) takes about 2 se
   degree 65 in `X` and 7 in `t`. Branch points the primitive cube roots of unity, passed by hand: the
   discriminant also vanishes at 342 nodes, which the paper proves are unramified. Group `Sz(8):3`,
   whose derived subgroup is `Sz(8)`. About 70 s.
+- PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t`, a polynomial in
+  `s = t^2`. Mod many primes `disc_X F = c s^30 q(s)^32 N(s)^2` with `q` quadratic and `deg N = 297`, and at
+  every root of `N` the fibre has a single double root, so those points are nodes. Punctures `0` and the four
+  roots of `q(t^2)`, passed by hand. The loop around `0` is trivial, the other four are involutions of type
+  `2^32 1`, and the loop around infinity has type `3^21 1^2`. Riemann-Hurwitz gives genus 21. Group of order
+  62400, 2-transitive and perfect: `PSU3(4)`. About 160 s.

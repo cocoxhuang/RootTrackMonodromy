@@ -63,3 +63,37 @@ def test_sz8():
     G = monodromy_group(perms)
     assert G.is_primitive() and G.order() == 87360            # |Sz(8):3|
     assert G.derived_subgroup().order() == 29120              # |Sz(8)|
+
+
+def load_psu34():
+    # tests/data/psu34-family-Qt.m: row k+1, column j+1 of PSU34_family_coefficients is the
+    # coefficient of X^k t^(2j). F is monic of degree 65 in X and degree 20 in t.
+    import re
+    body = (DATA / 'psu34-family-Qt.m').read_text().split('PSU34_family_coefficients := [', 1)[1].split('];', 1)[0]
+    rows = [[int(c) for c in r.split(',')] for r in re.findall(r'\[([^\[\]]*)\]', body)]
+    return poly_from_terms({(k, 2 * j): c for k, row in enumerate(rows) for j, c in enumerate(row) if c})
+
+
+def test_psu34():
+    # F(X, t) = G(X, t^2). Mod many primes, disc_X G = c s^30 q(s)^32 N(s)^2 with s = t^2, deg N = 297,
+    # q(s) = s^2 + b s + a below (recovered by CRT and rational reconstruction), and at each root of N
+    # the fibre has exactly one double root (a node). So the candidate branch points are t = 0 and the
+    # four roots t = +-sqrt(r) of q(t^2). The loop around t = 0 turns out to be trivial.
+    f = load_psu34()
+    a, b = 5 / 169103237526348408, 14949946512954213575 / 366760813822488515564865072
+    d = cmath.sqrt(b * b - 4 * a)
+    P = [0] + [sg * cmath.sqrt(r) for r in ((-b + d) / 2, (-b - d) / 2) for sg in (1, -1)]
+    base = (1 + 0.37j) * 1e-4
+    perms = monodromy(f, base, P)
+    assert [cycle_type(s) for s in perms] == [[1] * 65] + [[2] * 32 + [1]] * 4
+    # Loop around infinity: the product of the lassos in counterclockwise order seen from the base.
+    order = sorted(range(5), key=lambda i: cmath.phase(P[i] - base))
+    inf = list(range(65))
+    for i in order:
+        inf = [perms[i][k] for k in inf]
+    assert cycle_type(inf) == [3] * 21 + [1] * 2
+    # Riemann-Hurwitz: 4 * 32 + 42 = 170 = 2 * 65 + 2 * 21 - 2, so the root curve has genus 21.
+    G = monodromy_group(perms)
+    assert G.order() == 62400                                   # |PSU3(4)|
+    assert G.derived_subgroup().order() == 62400                # perfect
+    assert sorted(len(o) for o in G.stabilizer(0).orbits()) == [1, 64]   # 2-transitive
