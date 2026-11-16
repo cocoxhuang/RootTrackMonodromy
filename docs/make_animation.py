@@ -99,7 +99,7 @@ def draw_fibre(ax, fr, lims, offset):
     ax.set_xlim(*lims[:2])
     ax.set_ylim(*lims[2:])
     for z in start_roots:
-        ax.plot(z.real, z.imag, 'o', mfc='none', mec='0.6', ms=11)
+        ax.plot(z.real, z.imag, 'o', mfc='none', mec='0.15', mew=1.6, ms=12, zorder=4)
     if fr['loop'] is not None:
         a = starts[fr['loop']]
         for i in range(n):
