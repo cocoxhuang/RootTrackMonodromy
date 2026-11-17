@@ -53,13 +53,10 @@ print([cycle_type(s) for s in perms])                      # [[2, 1, 1, 1], [4, 
 print(monodromy_group(perms).order())                      # 120 = |S_5|
 ```
 
-`poly_from_terms` takes a dict with one entry per monomial. The key is a pair `(i, j)` of nonnegative
-integers and the value is the coefficient of `x^i t^j`:
+`poly_from_terms` takes a dict with one entry per monomial. The key is a pair `(i, j)` of nonnegative  
+integers and the value is the coefficient of `x^i t^j.`
 
-- `i` is the power of `x`, the fibre variable (the variable whose roots are tracked);
-- `j` is the power of `t`, the base variable (the coordinate on the `t`-line).
-
-So `{(5, 1): 1, (1, 0): -1, (0, 0): 1}` is `1·x^5 t^1 - 1·x^1 t^0 + 1·x^0 t^0 = t x^5 - x + 1`.
+For example, `{(5, 1): 1, (1, 0): -1, (0, 0): 1}` is `1·x^5 t^1 - 1·x^1 t^0 + 1·x^0 t^0 = t x^5 - x + 1`.
 
 ## Algebraic coefficients
 
@@ -82,27 +79,6 @@ S = branch_points(f)
 perms = monodromy(f, 0.04 + 0.03j, S)
 ```
 
-## Branch points
-
-The punctures passed to `monodromy` must include every finite branch point. A branch point is a value
-of `t` where `f(x, t)` has fewer than `n` distinct roots: either two roots collide (the discriminant
-`disc_x(f)` vanishes) or a root escapes to infinity (the leading coefficient `lc_x(f)` vanishes). So every
-finite branch point is a root of `disc_x(f) * lc_x(f)`. This polynomial can also vanish at points that are
-not branched, such as nodes; their loops just give the identity. Infinity never needs a puncture.
-
-There are two ways to get the punctures:
-
-- **`branch_points(f)`** computes them. With rational coefficients, sympy computes
-  `disc_x(f) * lc_x(f)` exactly and Arb isolates its distinct complex roots. With algebraic coefficients,
-  this polynomial has algebraic coefficients too, so it is first multiplied by its conjugates (a norm,
-  computed by resultants) to get a polynomial over `Q`. Its roots are isolated, and a root is dropped
-  only if ball arithmetic proves the original polynomial is nonzero there. That removes the branch
-  points of the conjugate covers and keeps every true one. The symbolic discriminant is only
-  practical for small examples.
-- **By hand**, for large covers: compute the branch locus separately and pass it as a list. A root of
-  `disc_x(f) * lc_x(f)` may be left out only if it is known not to be branched, for example a node. The
-  M23 and Sz(8) tests do this.
-
 ## Tests
 
 ```
@@ -110,21 +86,17 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-The whole suite takes about 4 minutes; everything except Sz(8) and PSU3(4) takes about 2 seconds.
+The whole suite takes about 4 minutes.
 
-- `t x^5 - x + 1`, degree 5. Branch points `0` and `256/3125` from `branch_points`. Group `S_5`. Under 0.1 s.
-- `x^3 - 3x - w t` with `w = exp(2 pi i/3)`, read from JSON. Branch points `±2 w^2` from
-  `branch_points`; the conjugate points `±2 w` must be dropped. Group `S_3`. Under 0.1 s.
-- M23: `F(T, V)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V`
-  and 4 in `T`. Branch points `0` and `±sqrt(-23)`, passed by hand: the discriminant also vanishes at 62
-  nodes, which the paper proves are unramified. Group `M_23`. About 2 s.
-- Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q),
-  degree 65 in `X` and 7 in `t`. Branch points the primitive cube roots of unity, passed by hand: the
-  discriminant also vanishes at 342 nodes, which the paper proves are unramified. Group `Sz(8):3`,
-  whose derived subgroup is `Sz(8)`. About 70 s.
-- PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t`, a polynomial in
-  `s = t^2`. Mod many primes `disc_X F = c s^30 q(s)^32 N(s)^2` with `q` quadratic and `deg N = 297`, and at
-  every root of `N` the fibre has a single double root, so those points are nodes. Punctures `0` and the four
-  roots of `q(t^2)`, passed by hand. The loop around `0` is trivial, the other four are involutions of type
-  `2^32 1`, and the loop around infinity has type `3^21 1^2`. Riemann-Hurwitz gives genus 21. Group of order
-  62400, 2-transitive and perfect: `PSU3(4)`. About 160 s.
+- `t x^5 - x + 1`, degree 5. Group `S_5`. Under 0.1 s.
+- `x^3 - 3x - w t` with `w = exp(2 pi i/3)`.  Group `S_3`. Under 0.1 s.
+- M23: `F(T, V)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V` and 4 in `T`.  Group `M_23`. About 2 s.
+- Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q), degree 65 in `X` and 7 in `t`. Group `Sz(8):3`, whose derived subgroup is `Sz(8)`. About 70 s.
+- PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t` with only even powers of `t`. About 160 s.
+
+Some more explanations about PSU3(4): 
+
+- `disc_X F = c s^30 q(s)^32 N(s)^2` was calculated mod 30 primes, where `s = t^2`. `q(s)` here is a quadratic. deg N = 297, whose every root is a single double root, so those points are nodes. 
+- The loop around 0 is trivial; the four roots of q are involutions of type 2^32 1, and the loop around infinity has type 3^21 1^2. 
+- Genus is 21 by Riemann-Hurwitz. 
+- The algorithm returns a group of order 62400, 2-transitive and perfect: `PSU3(4)`.
