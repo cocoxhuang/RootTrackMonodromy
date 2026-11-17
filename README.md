@@ -96,7 +96,7 @@ The whole suite takes about 4 minutes.
 
 Some more explanations about PSU3(4): 
 
-- `disc_X F = c s^30 q(s)^32 N(s)^2` was calculated mod 30 primes, where `s = t^2`. `q(s)` here is a quadratic. deg N = 297 in `s`, whose every root is a node (needs certification; right now it is concluded mop 3 primes). 
+- `disc_X F = c s^30 q(s)^32 N(s)^2`, where `s = t^2`, `q(s)` is a quadratic and deg N = 297 in `s`. Every root of `N` is an ordinary node, so the finite branch points lie over `s = 0` and the roots of `q`. `python scripts/psu34_nodes.py` certifies this in about 5 minutes: it computes the discriminant exactly over Z by CRT over 2541 primes of 62 bits (enough to beat a Hadamard bound on its coefficients), checks the factorisation exactly, and checks at one good prime that the fibre over every root of `N` has exactly one double root; see the docstring for the argument. 
 - The loop around `0` is trivial (the square of an involution in the s = t^2 line); the four roots of `q` are involutions of type `2^32 1`, and the loop around `infinity` has type `3^21 1^2`.
 - In the `s = t^2` line, there are only 4 branch points: `s = 0`, with type `2^30 1^5`; `r1` and `r2`, each with type `2^32 1`; `s = infinity`, with type `6^10 3 1^2`. 
 - Genus is 21 by Riemann-Hurwitz. 
