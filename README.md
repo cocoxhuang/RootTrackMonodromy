@@ -1,14 +1,12 @@
 # RootTrackMonodromy
 
 Computes the geometric monodromy group of a cover `X -> P^1` given by a polynomial
-`f(x, t)` whose coefficients are rational or algebraic numbers. The roots are followed by certified  
-numerical continuation.
+`f(x, t)` whose coefficients are algebraic numbers.
 
 ## Idea
 
 `f(x, t)` has degree `n` in `x` and defines a degree-`n` cover of the `t`-line. Choose a
-base point `b` that is not a branch point, and a finite set `S` of punctures containing
-every finite branch point. For each puncture `p`:
+base point `b` that is not a branch point, and a finite set `S` of branch points. For each branch point `p`:
 
 1. Start from the `n` roots of `f(x, b)`.
 2. Move `t` along a lasso: straight from `b` to a small circle around `p`, once around the
@@ -29,7 +27,7 @@ loop is a product of the others.
 ![Root tracking for t x^5 - x + 1](docs/root_tracking.gif)
 
 The animation shows an actual run on `f = t x^5 - x + 1`, with base point `b = 0.04 + 0.03i` and
-punctures `0` and `256/3125`.
+branch points `0` and `256/3125`.
 
 - **Left:** `z` runs around each lasso in the `t`-plane. The blue disc is the current certified step.
 - **Middle:** the five roots of `f(x, z)`, the fibre above `z`, each inside its coloured Rouché disc.
@@ -38,13 +36,14 @@ root each old root became. Hollow circles mark the fibre above `b`.
 - **Right:** a zoom near `x = 5/4`, where two roots meet when `t = 256/3125`.
 
 The loop around `0` gives the 4-cycle `(1 4 3 2)`. The loop around `256/3125` gives the  
-transposition `(2 5)`. Together they generate `S_5`. To regenerate the GIF, install matplotlib and  
-run `python docs/make_animation.py`.
+transposition `(2 5)`. Together they generate `S_5`. 
+
+(To regenerate the GIF, install matplotlib and run `python docs/make_animation.py`.)
 
 ## Usage
 
 ```python
-from monodromy import poly_from_terms, branch_points, monodromy, monodromy_group, cycle_type
+from monodromy import poly_from_terms, branch_points, monodromy, monodromy_group
 
 f = poly_from_terms({(5, 1): 1, (1, 0): -1, (0, 0): 1})    # t x^5 - x + 1
 S = branch_points(f)                                       # [256/3125, 0]
@@ -58,13 +57,11 @@ integers and the value is the coefficient of `x^i t^j.`
 
 For example, `{(5, 1): 1, (1, 0): -1, (0, 0): 1}` is `1·x^5 t^1 - 1·x^1 t^0 + 1·x^0 t^0 = t x^5 - x + 1`.
 
-## Algebraic coefficients
+### Algebraic coefficients
 
-A coefficient may be an algebraic number, represented exactly by an `Algebraic` object. Rational  
-coefficients never need one: pass them as `int`, `Fraction`, `str` and so on.  ****
+A coefficient may be an algebraic number, represented exactly by an `Algebraic` object. 
 
-`algebraic(poly, approx, name=None)`**.** This returns the root of `poly`
-nearest to the complex number `approx` (an `int`, `float` or `complex`).
+Use `algebraic(poly, approx, name=None)`, which returns the root of `poly` nearest to the complex number `approx`.
 
 ```python
 from flint import fmpq_poly
@@ -86,7 +83,7 @@ pip install -r requirements.txt
 python -m pytest -v
 ```
 
-The whole suite takes about 4 minutes.
+The test takes about 4 minutes on
 
 - `t x^5 - x + 1`, degree 5. Group `S_5`. Under 0.1 s.
 - `x^3 - 3x - w t` with `w = exp(2 pi i/3)`.  Group `S_3`. Under 0.1 s.
@@ -94,10 +91,10 @@ The whole suite takes about 4 minutes.
 - Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q), degree 65 in `X` and 7 in `t`. Group `Sz(8):3`, whose derived subgroup is `Sz(8)`. About 70 s.
 - PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t` with only even powers of `t`. About 160 s.
 
-Some more explanations about PSU3(4): 
+Some more explanations about PSU3(4) since it's new:
 
-- `disc_X F = c s^30 q(s)^32 N(s)^2`, where `s = t^2`, `q(s)` is a quadratic and deg N = 297 in `s`. Every root of `N` is an ordinary node, so the finite branch points lie over `s = 0` and the roots of `q`. `python scripts/psu34_nodes.py` certifies this in about 5 minutes: it computes the discriminant exactly over Z by CRT over 2541 primes of 62 bits (enough to beat a Hadamard bound on its coefficients), checks the factorisation exactly, and checks at one good prime that the fibre over every root of `N` has exactly one double root; see the docstring for the argument. 
+- `disc_X F = c s^30 q(s)^32 N(s)^2`, where `s = t^2`, `q(s)` is a quadratic and deg N = 297 in `s`. Every root of `N` is an ordinary node, so the finite branch points lie over `s = 0` and the roots of `q`.
 - The loop around `0` is trivial (the square of an involution in the s = t^2 line); the four roots of `q` are involutions of type `2^32 1`, and the loop around `infinity` has type `3^21 1^2`.
 - In the `s = t^2` line, there are only 4 branch points: `s = 0`, with type `2^30 1^5`; `r1` and `r2`, each with type `2^32 1`; `s = infinity`, with type `6^10 3 1^2`. 
 - Genus is 21 by Riemann-Hurwitz. 
-- The algorithm returns a group of order 62400, 2-transitive and perfect: `PSU3(4)`.
+- The algorithm returns a group of order 62400, 2-transitive and perfect: PSU3(4).
