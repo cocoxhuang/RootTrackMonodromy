@@ -87,7 +87,7 @@ The test takes about 4 minutes on
 
 - `t x^5 - x + 1`, degree 5. Group `S_5`. Under 0.1 s.
 - `x^3 - 3x - w t` with `w = exp(2 pi i/3)`.  Group `S_3`. Under 0.1 s.
-- M23: `F(T, V)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V` and 4 in `T`.  Group `M_23`. About 2 s.
+- M23: `F(T, V)` and `F_small(T, W)` from [shaowuz/m23isgalois](https://github.com/shaowuz/m23isgalois), degree 23 in `V` (resp. `W`) and 4 in `T`.  Group `M_23`. About 2 s each.
 - Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q), degree 65 in `X` and 7 in `t`. Group `Sz(8):3`, whose derived subgroup is `Sz(8)`. About 70 s.
 - PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t` with only even powers of `t`. About 160 s.
 
