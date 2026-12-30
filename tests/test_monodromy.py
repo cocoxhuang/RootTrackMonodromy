@@ -49,6 +49,19 @@ def test_m23():
     assert G.is_transitive() and G.order() == 10200960        # |M23|
 
 
+def test_m23_small():
+    # F_small(T, W), bidegree (4, 23): F of test_m23 after V = (37W - 40)/(49W + 32), so the same cover.
+    # disc_W F_small = c T^8 (T^2 + 23)^22 h_62^2, and again the 62 roots of h_62 are nodes.
+    f = load_json(DATA / 'm23_small.json')
+    r = math.sqrt(23)
+    perms = monodromy(f, 2 + 0.5j, [0, r * 1j, -r * 1j])
+    assert [cycle_type(s) for s in perms] == [[2] * 8 + [1] * 7, [23], [23]]
+    s0, s1, s2 = perms
+    assert [s2[s0[s1[i]]] for i in range(23)] == list(range(23))      # unramified at infinity
+    G = monodromy_group(perms)
+    assert G.is_transitive() and G.order() == 10200960        # |M23|
+
+
 def test_sz8():
     # f(X, t) of bidegree (65, 7) from https://github.com/sebastianbiallas/sz8-over-q (data/f.json).
     # disc_X f = c (t^2 + t + 1)^40 S(t)^2 and the 342 roots of S are nodes, so the finite branch
