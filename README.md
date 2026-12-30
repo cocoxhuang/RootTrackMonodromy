@@ -91,7 +91,7 @@ The test takes about 4 minutes on
 - Sz(8): `f(X, t)` from [sebastianbiallas/sz8-over-q](https://github.com/sebastianbiallas/sz8-over-q), degree 65 in `X` and 7 in `t`. Group `Sz(8):3`, whose derived subgroup is `Sz(8)`. About 70 s.
 - PSU3(4): `F(X, t)` from `tests/data/psu34-family-Qt.m`, degree 65 in `X` and 20 in `t` with only even powers of `t`. About 160 s.
 
-Some more explanations about PSU3(4) since it's new:
+Some more explanations about PSU3(4):
 
 - `disc_X F = c s^30 q(s)^32 N(s)^2`, where `s = t^2`, `q(s)` is a quadratic and deg N = 297 in `s`. Every root of `N` is an ordinary node, so the finite branch points lie over `s = 0` and the roots of `q`.
 - The loop around `0` is trivial (the square of an involution in the s = t^2 line); the four roots of `q` are involutions of type `2^32 1`, and the loop around `infinity` has type `3^21 1^2`.
